@@ -44,6 +44,19 @@ $ npm run start:dev
 $ npm run start:prod
 ```
 
+## Swagger
+
+Set `APP_ENV=local` in your local `.env` or `APP_ENV=dev` in the development
+deployment, then start the API. Swagger is disabled for unset values and
+all other environments, including staging and production.
+
+- Swagger UI is at [`/docs`](http://localhost:3000/docs).
+- The OpenAPI JSON document is at [`/docs-json`](http://localhost:3000/docs-json).
+
+To try an authenticated endpoint, call `POST /auth/login` in Swagger UI,
+then paste the returned `accessToken` into **Authorize**. VOD writes require
+an ADMIN account.
+
 ## Authentication
 
 Set distinct `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` values of at least 32
