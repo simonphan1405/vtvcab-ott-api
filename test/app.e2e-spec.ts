@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { PrismaService } from '../src/infrastructure/database/prisma.service.js';
+import { AuthTokenConfig } from '../src/modules/auth/auth-token-config.js';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
@@ -14,6 +15,8 @@ describe('AppController (e2e)', () => {
     })
       .overrideProvider(PrismaService)
       .useValue({})
+      .overrideProvider(AuthTokenConfig)
+      .useValue({ accessSecret: 'test-access-secret-only' })
       .compile();
 
     app = moduleFixture.createNestApplication();

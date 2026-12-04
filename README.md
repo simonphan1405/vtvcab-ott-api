@@ -44,6 +44,32 @@ $ npm run start:dev
 $ npm run start:prod
 ```
 
+## Authentication
+
+Set distinct `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` values of at least 32
+bytes in the environment or the local `.env`. Token lifetimes default to 900
+and 604800 seconds and can be set with `JWT_ACCESS_TTL_SECONDS` and
+`JWT_REFRESH_TTL_SECONDS`.
+
+Run `npx prisma migrate deploy` against the configured database and
+`npx prisma generate` before building. To create the first administrator,
+set `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `ADMIN_FULL_NAME` in the command
+environment, then run `npm run build` and `npm run auth:create-admin`.
+The command requires a new email address.
+
+| Endpoint | Request |
+| --- | --- |
+| `POST /auth/register` | JSON with `email`, `password` and `fullName` |
+| `POST /auth/login` | JSON with `email` and `password` |
+| `POST /auth/refresh` | JSON with the current `refreshToken` |
+| `POST /auth/logout` | JSON with the current `refreshToken` |
+| `GET /auth/me` | `Authorization: Bearer <accessToken>` |
+
+Login and refresh return `accessToken` and `refreshToken`. Store the new
+refresh token after each successful refresh. Logging in again replaces the
+previous refresh token, and logging out revokes it. An issued access token
+remains valid until it expires as long as the account is active.
+
 ## Run tests
 
 ```bash
