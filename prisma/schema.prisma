@@ -1,0 +1,116 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model User {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email            String   @unique @db.VarChar(255)
+  passwordHash     String   @map("password_hash") @db.VarChar(255)
+  fullName         String   @map("full_name") @db.VarChar(100)
+  role             UserRole @default(VIEWER)
+  refreshTokenHash String?  @map("refresh_token_hash") @db.Text
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  createdSchedules EpgSchedule[] @relation("ScheduleCreator")
+  authoredVods     VodContent[]  @relation("VodAuthor")
+  watchlists       Watchlist[]
+
+  @@map("users")
+}
+
+model Category {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(100)
+  slug      String   @unique @db.VarChar(120)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  vodContents VodContent[]
+
+  @@map("categories")
+}
+
+model Channel {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code      String   @unique @db.VarChar(50)
+  name      String   @db.VarChar(150)
+  streamUrl String   @map("stream_url") @db.Text
+  logoUrl   String?  @map("logo_url") @db.Text
+  isLive    Boolean  @default(true) @map("is_live")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  schedules EpgSchedule[]
+
+  @@map("channels")
+}
+
+model EpgSchedule {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  channelId    String   @map("channel_id") @db.Uuid
+  programTitle String   @map("program_title") @db.VarChar(255)
+  description  String?  @db.Text
+  startTime    DateTime @map("start_time") @db.Timestamptz
+  endTime      DateTime @map("end_time") @db.Timestamptz
+  createdById  String?  @map("created_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  channel   Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  createdBy User?   @relation("ScheduleCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([channelId, startTime])
+  @@map("epg_schedules")
+}
+
+model VodContent {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  categoryId      Int           @map("category_id")
+  authorId        String?       @map("author_id") @db.Uuid
+  title           String        @db.VarChar(255)
+  slug            String        @unique @db.VarChar(280)
+  description     String?       @db.Text
+  videoUrl        String        @map("video_url") @db.Text
+  thumbnailUrl    String?       @map("thumbnail_url") @db.Text
+  durationSeconds Int           @default(0) @map("duration_seconds")
+  viewCount       BigInt        @default(0) @map("view_count")
+  status          ContentStatus @default(DRAFT)
+  publishedAt     DateTime?     @map("published_at") @db.Timestamptz
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  category   Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  author     User?       @relation("VodAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  watchlists Watchlist[]
+
+  @@index([categoryId, status, publishedAt(sort: Desc)])
+  @@map("vod_contents")
+}
+
+model Watchlist {
+  userId  String   @map("user_id") @db.Uuid
+  vodId   String   @map("vod_id") @db.Uuid
+  addedAt DateTime @default(now()) @map("added_at") @db.Timestamptz
+
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vod  VodContent @relation(fields: [vodId], references: [id], onDelete: Cascade)
+
+  @@id([userId, vodId])
+  @@map("watchlists")
+}

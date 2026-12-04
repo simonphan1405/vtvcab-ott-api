@@ -39,3 +39,67 @@ When a task depends on how the app behaves in production - an error users hit, a
 
 - The Observe MCP server answers those questions directly: errors with their traces and logs, slow operations, jobs, and what a release changed (`find_regressions`, `diff_release`). It is included on the Pro plan and above. In Claude Code: `claude mcp add observe --transport http https://observe-api.nestjs.com/mcp`, and the client opens a browser to approve. Other clients: https://www.observe.nestjs.com/documentation/mcp
 - Without it, the user can open the request or error in the Observe dashboard and click **Copy agent prompt**, which hands over that page's trace, stack and logs as text.
+
+## Overall Directory Structure
+
+```
+vtvcab-ott-api/
+├── prisma/
+│   ├── migrations/              # Database schema migration history
+│   ├── schema.prisma            # Defines the 6 database tables
+│   └── seed.ts                  # Seed script for sample data (Admin, categories, sample channels)
+├── src/
+│   ├── common/                  # System-wide shared components (business-agnostic)
+│   │   ├── constants/           # Constants (cache keys, queue names...)
+│   │   ├── decorators/          # Custom decorators (@CurrentUser(), @Roles()...)
+│   │   ├── dto/                 # Shared pagination DTOs (PaginationQueryDto, PaginatedResponseDto)
+│   │   ├── filters/             # Global Exception Filter (standardizes error JSON responses)
+│   │   ├── guards/              # JwtAuthGuard, RolesGuard
+│   │   ├── interceptors/        # LoggingInterceptor, TransformResponseInterceptor
+│   │   └── utils/               # Pure utility functions (slug generation, password hashing...)
+│   │
+│   ├── config/                  # Manage & validate environment variables (.env)
+│   │   ├── app.config.ts
+│   │   ├── database.config.ts
+│   │   ├── jwt.config.ts
+│   │   └── redis.config.ts
+│   │
+│   ├── infrastructure/          # External infrastructure connections (Database, Cache, Logger)
+│   │   ├── database/            # PrismaService & PrismaModule (Global)
+│   │   ├── redis/               # RedisService & RedisModule (Cache, rate limiting, view counting)
+│   │   └── logger/              # Winston/Pino structured logging configuration
+│   │
+│   ├── modules/                 # Core application: Organized by business domain
+│   │   ├── auth/                # Register, login, refresh token, logout
+│   │   ├── users/               # User profile management, password change, authorization
+│   │   ├── categories/          # Category management (Sports, Movies...)
+│   │   ├── channels/            # Live TV channel management
+│   │   ├── epg/                 # Electronic Program Guide (EPG) management & lookup
+│   │   ├── vod/                 # Video on Demand management (CRUD, filtering, Redis view counting)
+│   │   └── watchlist/           # User favorite videos list
+│   │
+│   ├── app.module.ts            # Root module wiring all sub-modules together
+│   └── main.ts                  # Application entry point (configures ValidationPipe, Helmet, CORS, Swagger)
+│
+├── test/                        # Integration / E2E tests (Supertest + Jest)
+├── .env.example                 # Template file for required environment variables
+├── docker-compose.yml           # Runs Postgres, Redis (and App in Week 4)
+├── Dockerfile                   # Containerizes the application
+└── package.json
+```
+
+## Standard Structure Inside a Feature Module
+
+```
+src/modules/vod/
+├── dto/                         # Data Transfer Objects (Input validation & Swagger docs)
+│   ├── create-vod.dto.ts
+│   ├── update-vod.dto.ts
+│   └── query-vod.dto.ts         # Extends PaginationQueryDto, adds category and status filters
+├── entities/                    # Return type definitions or Prisma mappings
+│   └── vod.entity.ts
+├── vod.controller.ts            # Receives HTTP requests, calls Service, and returns HTTP responses
+├── vod.service.ts               # Handles all business logic, interacts with Prisma & Redis
+├── vod.service.spec.ts          # Unit tests for VodService (co-located with source file for easy lookup)
+└── vod.module.ts                # Declares Controller, Service, and imports related modules
+```
