@@ -25,6 +25,7 @@ export class AccessTokenStrategy extends PassportStrategy(Strategy, 'jwt') {
     if (payload.type !== 'access' || typeof payload.sub !== 'string') {
       throw new UnauthorizedException();
     }
+    // Đọc lại tài khoản để quyền và trạng thái hiện tại có hiệu lực trên từng yêu cầu.
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
       select: {

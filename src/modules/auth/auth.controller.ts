@@ -22,6 +22,7 @@ export class AuthController {
     return this.auth.login(dto);
   }
 
+  // Làm mới và đăng xuất dùng refresh token trong body, kể cả khi access token đã hết hạn.
   @Public()
   @Post('refresh')
   @HttpCode(200)
@@ -36,6 +37,7 @@ export class AuthController {
     return this.auth.logout(refreshToken);
   }
 
+  // Guard xác thực access token và cung cấp người dùng cho @CurrentUser.
   @Get('me')
   me(@CurrentUser() user: AuthUser): AuthUser {
     return user;

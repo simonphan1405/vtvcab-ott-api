@@ -14,6 +14,7 @@ import type { LoginDto, RegisterDto } from './auth.dto.js';
 const BCRYPT_ROUNDS = 12;
 const DUMMY_PASSWORD_HASH =
   '$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW';
+// Giới hạn thông tin trả về khi đăng ký để tránh lộ dữ liệu xác thực.
 const publicUserFields = {
   id: true,
   email: true,
@@ -49,6 +50,7 @@ export class AuthService {
 
   async login({ email, password }: LoginDto) {
     const user = await this.prisma.user.findUnique({ where: { email } });
+    // Vẫn chạy bcrypt khi email không tồn tại để giảm chênh lệch thời gian phản hồi.
     const matches = await bcrypt.compare(
       password,
       user?.passwordHash ?? DUMMY_PASSWORD_HASH,
@@ -56,6 +58,7 @@ export class AuthService {
     if (!matches || !user?.isActive)
       throw new UnauthorizedException('Invalid credentials');
 
+    // Chỉ lưu refresh token nếu tài khoản vẫn hoạt động và mật khẩu chưa đổi.
     const tokens = await this.issueTokens(user.id);
     const updated = await this.prisma.user.updateMany({
       where: { id: user.id, isActive: true, passwordHash: user.passwordHash },
@@ -79,9 +82,11 @@ export class AuthService {
 
   async logout(refreshToken: string): Promise<void> {
     const id = await this.verifyRefreshToken(refreshToken);
+    // Thu hồi refresh token hiện tại. Access token đã cấp vẫn dùng được đến khi hết hạn.
     await this.replaceRefreshToken(id, refreshToken, null);
   }
 
+  // So khớp và cập nhật trong một truy vấn để các yêu cầu đồng thời chỉ dùng được token một lần.
   private async replaceRefreshToken(
     id: string,
     currentToken: string,
@@ -123,6 +128,7 @@ export class AuthService {
           expiresIn: this.config.accessTtl,
         },
       ),
+      // jti giúp mỗi refresh token khác nhau, kể cả khi cấp trong cùng một giây.
       this.jwt.signAsync(
         { sub: id, type: 'refresh', jti: randomUUID() },
         {
@@ -136,6 +142,7 @@ export class AuthService {
   }
 }
 
+// Cơ sở dữ liệu chỉ lưu hash của refresh token để đối chiếu khi làm mới hoặc đăng xuất.
 function digest(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }

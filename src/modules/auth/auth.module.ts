@@ -6,6 +6,7 @@ import { AuthTokenConfig } from './auth-token-config.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 
+// AuthService truyền khóa riêng cho từng loại token khi gọi JwtService.
 @Module({
   imports: [PassportModule, JwtModule.register({})],
   controllers: [AuthController],

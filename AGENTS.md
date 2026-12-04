@@ -103,3 +103,7 @@ src/modules/vod/
 ├── vod.service.spec.ts          # Unit tests for VodService (co-located with source file for easy lookup)
 └── vod.module.ts                # Declares Controller, Service, and imports related modules
 ```
+
+## Coding Conventions
+
+- Always write code comments (inline comments, JSDoc/TSDoc, and block explanations) in Vietnamese (`tiếng Việt`) to explain the purpose and logic of code snippets.

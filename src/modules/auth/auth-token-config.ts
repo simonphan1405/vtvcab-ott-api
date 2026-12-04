@@ -11,6 +11,7 @@ export class AuthTokenConfig {
   constructor(config: ConfigService) {
     this.accessSecret = config.getOrThrow<string>('JWT_ACCESS_SECRET');
     this.refreshSecret = config.getOrThrow<string>('JWT_REFRESH_SECRET');
+    // Kiểm tra để mỗi loại JWT dùng một khóa HS256 riêng, dài ít nhất 32 byte.
     if (
       Buffer.byteLength(this.accessSecret) < 32 ||
       Buffer.byteLength(this.refreshSecret) < 32 ||
@@ -26,6 +27,7 @@ export class AuthTokenConfig {
   }
 }
 
+// TTL tính theo giây và dùng giá trị mặc định khi thiếu biến môi trường.
 function readTtl(config: ConfigService, key: string, fallback: number): number {
   const seconds = Number(config.get<string>(key) ?? fallback);
   if (!Number.isSafeInteger(seconds) || seconds <= 0) {

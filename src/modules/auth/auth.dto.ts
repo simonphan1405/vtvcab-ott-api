@@ -8,6 +8,7 @@ import {
   MinLength,
 } from 'class-validator';
 
+// Chuẩn hóa email thống nhất trước khi kiểm tra định dạng, đăng ký hoặc đăng nhập.
 class EmailDto {
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,
@@ -17,6 +18,7 @@ class EmailDto {
   email: string;
 }
 
+// bcrypt chỉ xử lý tối đa 72 byte. Đăng ký còn yêu cầu tối thiểu 8 ký tự.
 export class LoginDto extends EmailDto {
   @IsString()
   @IsByteLength(1, 72)
