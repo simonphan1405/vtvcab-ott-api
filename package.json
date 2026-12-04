@@ -9,6 +9,7 @@
   "scripts": {
     "build": "nest build",
     "auth:create-admin": "node dist/scripts/create-admin.js",
+    "seed:vod": "node --env-file-if-exists=.env prisma/seed.mjs",
     "deploy": "nest deploy",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
