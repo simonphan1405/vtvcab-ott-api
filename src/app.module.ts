@@ -9,6 +9,7 @@ import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
 import { RolesGuard } from './common/guards/roles.guard.js';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import { VodModule } from './modules/vod/vod.module.js';
+import { ChannelModule } from './modules/channels/channel.module.js';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { VodModule } from './modules/vod/vod.module.js';
     PrismaModule,
     AuthModule,
     VodModule,
+    ChannelModule,
   ],
   controllers: [AppController],
   providers: [

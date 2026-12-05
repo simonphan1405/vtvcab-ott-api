@@ -109,4 +109,36 @@ describe('Swagger (e2e)', () => {
     });
     expect(components?.schemas?.UpdateVodDto).not.toHaveProperty('required');
   });
+
+  it('mô tả lọc, quyền và hành vi xóa kênh', async () => {
+    const http = await startApp('local');
+    const response = await http.get('/docs-json').expect(200);
+    const { paths, components } = response.body as OpenAPIObject;
+
+    expect(paths['/channels'].get?.parameters).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'search', required: false }),
+        expect.objectContaining({
+          name: 'isLive',
+          schema: expect.objectContaining({ type: 'boolean' }),
+          description: expect.stringContaining('ADMIN'),
+        }),
+      ]),
+    );
+    expect(paths['/channels'].post?.security).toEqual([{ bearer: [] }]);
+    expect(paths['/channels'].post?.responses['409']).toHaveProperty('content');
+    expect(paths['/channels/{id}'].patch?.responses['403']).toHaveProperty(
+      'content',
+    );
+    expect(paths['/channels/{id}'].delete?.description).toContain('EPG');
+    expect(paths['/channels/{id}'].delete?.responses['204']).not.toHaveProperty(
+      'content',
+    );
+    expect(components?.schemas?.CreateChannelDto).toMatchObject({
+      required: ['code', 'name', 'streamUrl'],
+    });
+    expect(components?.schemas?.UpdateChannelDto).not.toHaveProperty(
+      'required',
+    );
+  });
 });
