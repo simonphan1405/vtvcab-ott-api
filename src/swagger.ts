@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ChannelModule } from './modules/channels/channel.module.js';
+import { EpgModule } from './modules/epg/epg.module.js';
 import { VodModule } from './modules/vod/vod.module.js';
 
 export function setupSwagger(
@@ -12,7 +13,7 @@ export function setupSwagger(
 
   const config = new DocumentBuilder()
     .setTitle('VTVcab OTT API')
-    .setDescription('Xác thực người dùng, quản lý VOD và kênh truyền hình.')
+    .setDescription('Xác thực người dùng, quản lý VOD, kênh và lịch phát sóng.')
     .addBearerAuth()
     .build();
 
@@ -21,7 +22,7 @@ export function setupSwagger(
     app,
     () =>
       SwaggerModule.createDocument(app, config, {
-        include: [AuthModule, VodModule, ChannelModule],
+        include: [AuthModule, VodModule, ChannelModule, EpgModule],
       }),
     { raw: ['json'] },
   );

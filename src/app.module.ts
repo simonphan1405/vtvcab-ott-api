@@ -10,6 +10,7 @@ import { RolesGuard } from './common/guards/roles.guard.js';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import { VodModule } from './modules/vod/vod.module.js';
 import { ChannelModule } from './modules/channels/channel.module.js';
+import { EpgModule } from './modules/epg/epg.module.js';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { ChannelModule } from './modules/channels/channel.module.js';
     AuthModule,
     VodModule,
     ChannelModule,
+    EpgModule,
   ],
   controllers: [AppController],
   providers: [

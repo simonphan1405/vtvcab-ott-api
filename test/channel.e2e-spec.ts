@@ -306,7 +306,13 @@ describe.skipIf(!databaseUrl)('Channel API (PostgreSQL e2e)', () => {
     await prisma.epgSchedule.createMany({
       data: [
         { ...schedule, channelId: removed.id },
-        { ...schedule, channelId: removed.id, programTitle: 'Bản tin 2' },
+        {
+          ...schedule,
+          channelId: removed.id,
+          programTitle: 'Bản tin 2',
+          startTime: schedule.endTime,
+          endTime: new Date('2026-01-01T12:00:00Z'),
+        },
         { ...schedule, channelId: retained.id },
       ],
     });
