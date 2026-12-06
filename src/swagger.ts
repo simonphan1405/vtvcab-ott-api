@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { CategoryModule } from './modules/categories/category.module.js';
 import { ChannelModule } from './modules/channels/channel.module.js';
 import { EpgModule } from './modules/epg/epg.module.js';
 import { VodModule } from './modules/vod/vod.module.js';
@@ -22,7 +23,13 @@ export function setupSwagger(
     app,
     () =>
       SwaggerModule.createDocument(app, config, {
-        include: [AuthModule, VodModule, ChannelModule, EpgModule],
+        include: [
+          AuthModule,
+          CategoryModule,
+          VodModule,
+          ChannelModule,
+          EpgModule,
+        ],
       }),
     { raw: ['json'] },
   );

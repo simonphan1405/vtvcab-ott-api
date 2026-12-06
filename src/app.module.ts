@@ -11,12 +11,14 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import { VodModule } from './modules/vod/vod.module.js';
 import { ChannelModule } from './modules/channels/channel.module.js';
 import { EpgModule } from './modules/epg/epg.module.js';
+import { CategoryModule } from './modules/categories/category.module.js';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
     AuthModule,
+    CategoryModule,
     VodModule,
     ChannelModule,
     EpgModule,

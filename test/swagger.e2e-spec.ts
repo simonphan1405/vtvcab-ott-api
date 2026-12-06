@@ -141,4 +141,24 @@ describe('Swagger (e2e)', () => {
       'required',
     );
   });
+
+  it('mô tả CRUD danh mục', async () => {
+    const http = await startApp('local');
+    const response = await http.get('/docs-json').expect(200);
+    const { paths } = response.body as OpenAPIObject;
+
+    expect(paths['/categories'].post?.responses['403']).toHaveProperty(
+      'content',
+    );
+    expect(paths['/categories/{id}'].delete?.responses['409']).toHaveProperty(
+      'content',
+    );
+    expect(paths['/categories/{id}'].get?.parameters).toEqual([
+      expect.objectContaining({
+        name: 'id',
+        in: 'path',
+        schema: expect.objectContaining({ type: 'integer' }),
+      }),
+    ]);
+  });
 });
