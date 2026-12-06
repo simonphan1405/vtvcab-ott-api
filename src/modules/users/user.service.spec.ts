@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Prisma, UserRole } from '@prisma/client';
 import bcrypt from 'bcrypt';
+import { CatalogCacheService } from '../../infrastructure/cache/catalog-cache.service.js';
 import type { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { UserService } from './user.service.js';
 
@@ -29,8 +30,12 @@ function setup() {
     findUnique: vi.fn(),
     updateMany: vi.fn(),
   };
-  const service = new UserService({ user } as unknown as PrismaService);
-  return { service, user };
+  const invalidate = vi.fn().mockResolvedValue(undefined);
+  const service = new UserService(
+    { user } as unknown as PrismaService,
+    { invalidate } as unknown as CatalogCacheService,
+  );
+  return { service, user, invalidate };
 }
 
 const knownError = (code: string) =>
@@ -104,6 +109,13 @@ describe('UserService', () => {
       ForbiddenException,
     );
     expect(user.delete).not.toHaveBeenCalled();
+  });
+
+  it('vô hiệu hóa cache VOD khi xóa tác giả', async () => {
+    const { service, user, invalidate } = setup();
+    user.delete.mockResolvedValue({ id: OTHER_ID });
+    await service.remove(OTHER_ID, ADMIN_ID);
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith('vod');
   });
 
   describe('changePassword', () => {

@@ -4,6 +4,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import {
+  DEFAULT_PAGE,
+  DEFAULT_PAGE_LIMIT,
+} from '../../common/dto/pagination-query.dto.js';
+import { CatalogCacheService } from '../../infrastructure/cache/catalog-cache.service.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import type { CreateCategoryDto } from './dto/create-category.dto.js';
 import type { QueryCategoryDto } from './dto/query-category.dto.js';
@@ -18,20 +23,37 @@ const categoryFields = {
 
 @Injectable()
 export class CategoryService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: CatalogCacheService,
+  ) {}
 
   async create(data: CreateCategoryDto) {
     try {
-      return await this.prisma.category.create({
+      const category = await this.prisma.category.create({
         data,
         select: categoryFields,
       });
+      await this.cache.invalidate('categories');
+      return category;
     } catch (error) {
       throwCategoryWriteError(error);
     }
   }
 
-  async list({ page, limit, search }: QueryCategoryDto) {
+  list(query: QueryCategoryDto) {
+    const { page, limit, search } = query;
+    if (
+      page === DEFAULT_PAGE &&
+      limit === DEFAULT_PAGE_LIMIT &&
+      search === undefined
+    ) {
+      return this.cache.getOrLoad('categories', () => this.loadList(query));
+    }
+    return this.loadList(query);
+  }
+
+  private async loadList({ page, limit, search }: QueryCategoryDto) {
     const where: Prisma.CategoryWhereInput = {};
     if (search !== undefined) {
       // Tìm chuỗi đã nhập và thoát các ký tự đại diện của LIKE.
@@ -72,11 +94,13 @@ export class CategoryService {
 
   async update(id: number, data: UpdateCategoryDto) {
     try {
-      return await this.prisma.category.update({
+      const category = await this.prisma.category.update({
         where: { id },
         data,
         select: categoryFields,
       });
+      await this.cache.invalidate('categories');
+      return category;
     } catch (error) {
       throwCategoryWriteError(error);
     }
@@ -92,6 +116,7 @@ export class CategoryService {
     } catch (error) {
       throwCategoryWriteError(error);
     }
+    await this.cache.invalidate('categories');
   }
 }
 

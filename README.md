@@ -44,6 +44,21 @@ $ npm run start:dev
 $ npm run start:prod
 ```
 
+## Cache danh sách
+
+Đặt `REDIS_URL` để bật cache dùng chung. Nếu chạy Redis bằng Docker Compose, dùng
+`docker compose up -d redis` và đặt `REDIS_URL=redis://127.0.0.1:6379` trong `.env`
+khi `REDIS_PORT=6379`. Dùng Redis hoặc cơ sở dữ liệu Redis riêng cho mỗi môi trường.
+
+Cache lưu trang 1 với 20 mục của `/categories`, `/channels` và `/vod` trong tối đa
+60 giây. Truy vấn có bộ lọc hoặc tìm kiếm đi thẳng đến PostgreSQL. Danh sách kênh
+và VOD chỉ được cache cho người xem. API xóa khóa liên quan sau khi ghi PostgreSQL
+thành công. Lượt đọc tiếp theo sẽ nạp lại cache.
+
+Nếu `REDIS_URL` chưa được đặt hoặc Redis không truy cập được, API đọc PostgreSQL.
+Nếu chỉ thao tác xóa cache thất bại sau khi ghi dữ liệu, bản cache cũ có thể vẫn
+được đọc đến khi hết hạn. Thay đổi trực tiếp qua SQL hoặc seed cũng dựa vào TTL.
+
 ## Swagger
 
 Set `APP_ENV=local` in your local `.env` or `APP_ENV=dev` in the development

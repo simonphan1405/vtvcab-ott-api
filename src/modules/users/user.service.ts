@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Prisma, UserRole } from '@prisma/client';
 import bcrypt from 'bcrypt';
+import { CatalogCacheService } from '../../infrastructure/cache/catalog-cache.service.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { BCRYPT_ROUNDS } from '../auth/auth.service.js';
 import type { ChangePasswordDto } from './dto/change-password.dto.js';
@@ -27,7 +28,10 @@ const userFields = {
 
 @Injectable()
 export class UserService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: CatalogCacheService,
+  ) {}
 
   async create({ password, ...fields }: CreateUserDto) {
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
@@ -132,6 +136,7 @@ export class UserService {
     } catch (error) {
       throwUserWriteError(error);
     }
+    await this.cache.invalidate('vod');
   }
 
   async updateProfile(id: string, data: UpdateProfileDto) {
