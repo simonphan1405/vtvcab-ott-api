@@ -181,7 +181,24 @@ describe('Swagger (e2e)', () => {
     );
     // Người dùng chỉ được tự sửa họ tên, không được tự đổi email hoặc quyền.
     const profile = components?.schemas?.UpdateProfileDto as
-      { properties?: object } | undefined;
+      | { properties?: object }
+      | undefined;
     expect(Object.keys(profile?.properties ?? {})).toEqual(['fullName']);
+  });
+
+  it('mô tả danh sách xem', async () => {
+    const http = await startApp('local');
+    const response = await http.get('/docs-json').expect(200);
+    const { paths, components } = response.body as OpenAPIObject;
+
+    expect(paths['/watchlist'].post?.responses['409']).toHaveProperty(
+      'content',
+    );
+    expect(
+      paths['/watchlist/{vodId}'].delete?.responses['204'],
+    ).not.toHaveProperty('content');
+    expect(components?.schemas?.AddWatchlistDto).toMatchObject({
+      required: ['vodId'],
+    });
   });
 });

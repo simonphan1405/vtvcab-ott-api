@@ -13,6 +13,7 @@ import { ChannelModule } from './modules/channels/channel.module.js';
 import { EpgModule } from './modules/epg/epg.module.js';
 import { CategoryModule } from './modules/categories/category.module.js';
 import { UserModule } from './modules/users/user.module.js';
+import { WatchlistModule } from './modules/watchlist/watchlist.module.js';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { UserModule } from './modules/users/user.module.js';
     VodModule,
     ChannelModule,
     EpgModule,
+    WatchlistModule,
   ],
   controllers: [AppController],
   providers: [
