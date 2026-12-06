@@ -141,4 +141,64 @@ describe('Swagger (e2e)', () => {
       'required',
     );
   });
+
+  it('mô tả CRUD danh mục', async () => {
+    const http = await startApp('local');
+    const response = await http.get('/docs-json').expect(200);
+    const { paths } = response.body as OpenAPIObject;
+
+    expect(paths['/categories'].post?.responses['403']).toHaveProperty(
+      'content',
+    );
+    expect(paths['/categories/{id}'].delete?.responses['409']).toHaveProperty(
+      'content',
+    );
+    expect(paths['/categories/{id}'].get?.parameters).toEqual([
+      expect.objectContaining({
+        name: 'id',
+        in: 'path',
+        schema: expect.objectContaining({ type: 'integer' }),
+      }),
+    ]);
+  });
+
+  it('mô tả CRUD người dùng và hồ sơ cá nhân', async () => {
+    const http = await startApp('local');
+    const response = await http.get('/docs-json').expect(200);
+    const { paths, components } = response.body as OpenAPIObject;
+
+    // Route /users/me phải tồn tại riêng, không bị nuốt bởi /users/{id}.
+    expect(Object.keys(paths['/users/me'])).toEqual(
+      expect.arrayContaining(['get', 'patch']),
+    );
+    expect(
+      paths['/users/me/password'].put?.responses['204'],
+    ).not.toHaveProperty('content');
+    expect(paths['/users'].get?.responses['403']).toHaveProperty('content');
+    expect(paths['/users/{id}'].delete?.description).toContain('ADMIN');
+    expect(components?.schemas?.UserResponseDto).not.toHaveProperty(
+      'properties.passwordHash',
+    );
+    // Người dùng chỉ được tự sửa họ tên, không được tự đổi email hoặc quyền.
+    const profile = components?.schemas?.UpdateProfileDto as
+      | { properties?: object }
+      | undefined;
+    expect(Object.keys(profile?.properties ?? {})).toEqual(['fullName']);
+  });
+
+  it('mô tả danh sách xem', async () => {
+    const http = await startApp('local');
+    const response = await http.get('/docs-json').expect(200);
+    const { paths, components } = response.body as OpenAPIObject;
+
+    expect(paths['/watchlist'].post?.responses['409']).toHaveProperty(
+      'content',
+    );
+    expect(
+      paths['/watchlist/{vodId}'].delete?.responses['204'],
+    ).not.toHaveProperty('content');
+    expect(components?.schemas?.AddWatchlistDto).toMatchObject({
+      required: ['vodId'],
+    });
+  });
 });
