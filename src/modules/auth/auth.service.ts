@@ -11,7 +11,8 @@ import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import { AuthTokenConfig } from './auth-token-config.js';
 import type { LoginDto, RegisterDto } from './auth.dto.js';
 
-const BCRYPT_ROUNDS = 12;
+// Dùng chung chi phí bcrypt cho mọi nơi tạo hoặc đổi mật khẩu.
+export const BCRYPT_ROUNDS = 12;
 const DUMMY_PASSWORD_HASH =
   '$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW';
 // Giới hạn thông tin trả về khi đăng ký để tránh lộ dữ liệu xác thực.

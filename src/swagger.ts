@@ -4,6 +4,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { CategoryModule } from './modules/categories/category.module.js';
 import { ChannelModule } from './modules/channels/channel.module.js';
 import { EpgModule } from './modules/epg/epg.module.js';
+import { UserModule } from './modules/users/user.module.js';
 import { VodModule } from './modules/vod/vod.module.js';
 
 export function setupSwagger(
@@ -25,6 +26,7 @@ export function setupSwagger(
       SwaggerModule.createDocument(app, config, {
         include: [
           AuthModule,
+          UserModule,
           CategoryModule,
           VodModule,
           ChannelModule,
