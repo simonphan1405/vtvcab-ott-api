@@ -7,6 +7,11 @@ import {
 } from '@nestjs/common';
 import { ContentStatus, Prisma, UserRole } from '@prisma/client';
 import type { VodContent } from '@prisma/client';
+import {
+  DEFAULT_PAGE,
+  DEFAULT_PAGE_LIMIT,
+} from '../../common/dto/pagination-query.dto.js';
+import { CatalogCacheService } from '../../infrastructure/cache/catalog-cache.service.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import type { CreateVodDto } from './dto/create-vod.dto.js';
 import type { QueryVodDto } from './dto/query-vod.dto.js';
@@ -14,7 +19,10 @@ import type { UpdateVodDto } from './dto/update-vod.dto.js';
 
 @Injectable()
 export class VodService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: CatalogCacheService,
+  ) {}
 
   async create(dto: CreateVodDto, authorId: string) {
     const { publishedAt, ...fields } = dto;
@@ -22,20 +30,35 @@ export class VodService {
       const vod = await this.prisma.vodContent.create({
         data: { ...fields, authorId, publishedAt: asDate(publishedAt) },
       });
+      await this.cache.invalidate('vod');
       return toResponse(vod);
     } catch (error) {
       throwWriteError(error);
     }
   }
 
-  async list(
-    { page, limit, categoryId, status, search }: QueryVodDto,
-    role: UserRole,
-  ) {
+  async list(query: QueryVodDto, role: UserRole) {
+    const { page, limit, categoryId, status, search } = query;
     if (role !== UserRole.ADMIN && status !== undefined) {
       throw new ForbiddenException('Only administrators can filter by status');
     }
 
+    if (
+      role === UserRole.USER &&
+      page === DEFAULT_PAGE &&
+      limit === DEFAULT_PAGE_LIMIT &&
+      categoryId === undefined &&
+      search === undefined
+    ) {
+      return this.cache.getOrLoad('vod', () => this.loadList(query, role));
+    }
+    return this.loadList(query, role);
+  }
+
+  private async loadList(
+    { page, limit, categoryId, status, search }: QueryVodDto,
+    role: UserRole,
+  ) {
     const where: Prisma.VodContentWhereInput = {
       categoryId,
       status: role === UserRole.ADMIN ? status : ContentStatus.PUBLISHED,
@@ -84,6 +107,7 @@ export class VodService {
         where: { id },
         data: { ...fields, publishedAt: asDate(publishedAt) },
       });
+      await this.cache.invalidate('vod');
       return toResponse(vod);
     } catch (error) {
       throwWriteError(error);
@@ -105,6 +129,7 @@ export class VodService {
     ) {
       throw new NotFoundException('VOD not found');
     }
+    await this.cache.invalidate('vod');
   }
 }
 

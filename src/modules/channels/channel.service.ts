@@ -5,6 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, UserRole } from '@prisma/client';
+import {
+  DEFAULT_PAGE,
+  DEFAULT_PAGE_LIMIT,
+} from '../../common/dto/pagination-query.dto.js';
+import { CatalogCacheService } from '../../infrastructure/cache/catalog-cache.service.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import type { CreateChannelDto } from './dto/create-channel.dto.js';
 import type { QueryChannelDto } from './dto/query-channel.dto.js';
@@ -22,23 +27,47 @@ const channelFields = {
 
 @Injectable()
 export class ChannelService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: CatalogCacheService,
+  ) {}
 
   async create(data: CreateChannelDto) {
     try {
-      return await this.prisma.channel.create({ data, select: channelFields });
+      const channel = await this.prisma.channel.create({
+        data,
+        select: channelFields,
+      });
+      await this.cache.invalidate('channels');
+      return channel;
     } catch (error) {
       throwChannelWriteError(error);
     }
   }
 
-  async list({ page, limit, search, isLive }: QueryChannelDto, role: UserRole) {
+  async list(query: QueryChannelDto, role: UserRole) {
+    const { page, limit, search, isLive } = query;
     if (role !== UserRole.ADMIN && isLive !== undefined) {
       throw new ForbiddenException(
         'Only administrators can filter by live status',
       );
     }
 
+    if (
+      role === UserRole.USER &&
+      page === DEFAULT_PAGE &&
+      limit === DEFAULT_PAGE_LIMIT &&
+      search === undefined
+    ) {
+      return this.cache.getOrLoad('channels', () => this.loadList(query, role));
+    }
+    return this.loadList(query, role);
+  }
+
+  private async loadList(
+    { page, limit, search, isLive }: QueryChannelDto,
+    role: UserRole,
+  ) {
     const where: Prisma.ChannelWhereInput = {
       isLive: role === UserRole.ADMIN ? isLive : true,
     };
@@ -81,11 +110,13 @@ export class ChannelService {
 
   async update(id: string, data: UpdateChannelDto) {
     try {
-      return await this.prisma.channel.update({
+      const channel = await this.prisma.channel.update({
         where: { id },
         data,
         select: channelFields,
       });
+      await this.cache.invalidate('channels');
+      return channel;
     } catch (error) {
       throwChannelWriteError(error);
     }
@@ -98,6 +129,7 @@ export class ChannelService {
     } catch (error) {
       throwChannelWriteError(error);
     }
+    await this.cache.invalidate('channels');
   }
 }
 
