@@ -83,6 +83,23 @@ refresh token after each successful refresh. Logging in again replaces the
 previous refresh token, and logging out revokes it. An issued access token
 remains valid until it expires as long as the account is active.
 
+## Sample data
+
+After migrating a local database, run `npm run db:seed`. It creates users,
+categories, channels, VOD content, EPG schedules for yesterday through two
+days from now, and watchlists. Running it again adds only missing rows and
+keeps rows you have edited. It refuses to run unless `APP_ENV` and
+`NODE_ENV` are unset or one of `local`, `dev`, `development`, `test`.
+
+Every seeded account uses the password in `SEED_USER_PASSWORD`, or
+`Password@123` when it is unset:
+
+| Email | Role |
+| --- | --- |
+| `seed.admin@example.com`, `seed.editor@example.com` | ADMIN |
+| `seed.an@example.com`, `seed.binh@example.com`, `seed.chi@example.com` | USER |
+| `seed.locked@example.com` | USER, deactivated |
+
 ## Run tests
 
 ```bash
