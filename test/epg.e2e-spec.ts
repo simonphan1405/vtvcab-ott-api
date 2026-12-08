@@ -1,16 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { PrismaClient, UserRole } from '@prisma/client';
+import { createClient } from 'redis';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
+import { CatalogCacheService } from '../src/infrastructure/cache/catalog-cache.service.js';
 import { PrismaService } from '../src/infrastructure/database/prisma.service.js';
 import { AuthTokenConfig } from '../src/modules/auth/auth-token-config.js';
 import { setupSwagger } from '../src/swagger.js';
 
 const databaseUrl = process.env.EPG_TEST_DATABASE_URL;
+const redisUrl = process.env.EPG_TEST_REDIS_URL;
 
 describe.skipIf(!databaseUrl)('EPG API (PostgreSQL e2e)', () => {
   const accessSecret = 'epg-e2e-access-secret';
@@ -90,6 +94,8 @@ describe.skipIf(!databaseUrl)('EPG API (PostgreSQL e2e)', () => {
       .useValue(db)
       .overrideProvider(AuthTokenConfig)
       .useValue({ accessSecret })
+      .overrideProvider(ConfigService)
+      .useValue(new ConfigService({ REDIS_URL: redisUrl ?? '' }))
       .compile();
     app = module.createNestApplication();
     setupSwagger(app, 'local');
@@ -104,7 +110,7 @@ describe.skipIf(!databaseUrl)('EPG API (PostgreSQL e2e)', () => {
         db.channel.deleteMany({ where: { code: { startsWith: prefix } } }),
         db.user.deleteMany({
           where: {
-            email: { in: [prefix + 'a@example.com', prefix + 'u@example.com'] },
+            email: { startsWith: prefix },
           },
         }),
       ]);
@@ -296,4 +302,109 @@ describe.skipIf(!databaseUrl)('EPG API (PostgreSQL e2e)', () => {
     );
     expect(collection.post.responses['409']).toHaveProperty('content');
   });
+
+  it.skipIf(!redisUrl)(
+    'bỏ qua bản cache còn hạn ngay sau khi kênh bị ẩn',
+    async () => {
+      const redis = createClient({ url: redisUrl });
+      redis.on('error', () => {});
+      await redis.connect();
+      try {
+        await vi.waitFor(() =>
+          expect(app.get(CatalogCacheService).isReady).toBe(true),
+        );
+        const owner = await db.user.create({
+          data: {
+            email: prefix + 'cache@example.com',
+            fullName: 'Owner',
+            passwordHash: 'unused',
+          },
+        });
+        const fixture = await db.channel.create({ data: channel('CACHE') });
+        const schedule = await db.epgSchedule.create({
+          data: {
+            ...show(fixture.id, '10:00', '11:00'),
+            createdById: owner.id,
+          },
+        });
+        const from = '2040-04-01T00:00:00+07:00';
+        const to = '2040-04-02T00:00:00+07:00';
+        const read = (start = from, end = to) =>
+          api()
+            .get(base)
+            .auth(viewer, token)
+            .query({ from: start, to: end, channelId: fixture.id })
+            .expect(200);
+
+        const version = async () =>
+          (await db.epgCacheVersion.findUniqueOrThrow({ where: { id: 1 } }))
+            .version;
+        const before = await version();
+        const initial = await read();
+        expect(initial.body).toMatchObject({
+          data: [{ id: schedule.id }],
+          meta: { total: 1 },
+        });
+        const oldKey = `vtvcab:epg:v1:viewer:${before}:${fixture.id}:${Date.parse(from)}:${Date.parse(to)}:1:20`;
+        const oldValue = await redis.get(oldKey);
+        expect(oldValue).toBeTruthy();
+        expect(oldValue).not.toMatch(/^pending:/);
+
+        const findMany = vi.spyOn(db.epgSchedule, 'findMany');
+        try {
+          const cached = await read(
+            new Date(from).toISOString(),
+            new Date(to).toISOString(),
+          );
+          expect(cached.body).toEqual(initial.body);
+          expect(findMany).not.toHaveBeenCalled();
+        } finally {
+          findMany.mockRestore();
+        }
+
+        const channelPath = `/channels/${fixture.id}`;
+        const setLive = (isLive: boolean) =>
+          api()
+            .patch(channelPath)
+            .auth(admin, token)
+            .send({ isLive })
+            .expect(200);
+        await setLive(false);
+        expect(await version()).not.toBe(before);
+        expect(await redis.get(oldKey)).toBe(oldValue);
+        expect((await read()).body).toMatchObject({
+          data: [],
+          meta: { total: 0 },
+        });
+
+        await setLive(true);
+        expect((await read()).body.data[0].createdById).toBe(owner.id);
+        await api().delete(`/users/${owner.id}`).auth(admin, token).expect(204);
+        expect((await read()).body.data[0].createdById).toBeNull();
+
+        const path = `${base}/${schedule.id}`;
+        const stableVersion = await version();
+        await api()
+          .patch(path)
+          .auth(admin, token)
+          .send({ startTime: at('11:30') })
+          .expect(400);
+        expect(await version()).toBe(stableVersion);
+        await api()
+          .patch(path)
+          .auth(admin, token)
+          .send({ programTitle: 'Lịch mới' })
+          .expect(200);
+        expect((await read()).body.data[0].programTitle).toBe('Lịch mới');
+
+        await api().delete(channelPath).auth(admin, token).expect(204);
+        expect((await read()).body).toMatchObject({
+          data: [],
+          meta: { total: 0 },
+        });
+      } finally {
+        redis.destroy();
+      }
+    },
+  );
 });
