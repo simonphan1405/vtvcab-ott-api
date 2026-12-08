@@ -106,6 +106,7 @@ model VodContent {
   watchlists Watchlist[]
 
   @@index([categoryId, status, publishedAt(sort: Desc)])
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "idx_vod_contents_title_trgm")
   @@map("vod_contents")
 }
 
