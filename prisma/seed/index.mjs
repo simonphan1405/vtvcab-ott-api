@@ -14,8 +14,8 @@ import bcrypt from 'bcrypt';
 import { seedCategories } from './categories.mjs';
 import { seedChannels } from './channels.mjs';
 import { seedEpg } from './epg.mjs';
-import { seedUsers } from './users.mjs';
-import { seedVod } from './vod.mjs';
+import { seedUsers, USERS } from './users.mjs';
+import { seedVod, seedVodCatalog } from './vod.mjs';
 import { seedWatchlists } from './watchlist.mjs';
 
 const ALLOWED_ENVS = new Set(['local', 'dev', 'development', 'test']);
@@ -48,6 +48,24 @@ function seedPassword() {
 
 async function main(prisma) {
   assertSafeEnvironment();
+  if (process.argv.includes('--vod-only')) {
+    const result = await prisma.$transaction(
+      async (tx) => {
+        const { ids } = await seedCategories(tx);
+        const admin = await tx.user.findUnique({
+          where: { email: USERS.find((user) => user.key === 'admin').email },
+          select: { id: true },
+        });
+        return seedVodCatalog(tx, ids, admin?.id);
+      },
+      { timeout: 120_000 },
+    );
+    console.log(
+      `Đã thêm ${result.inserted} VOD. Có ${result.seeded} VOD mẫu trong tổng số ${result.total} VOD.`,
+    );
+    return;
+  }
+
   const password = seedPassword();
   // Hash trước khi mở giao dịch để bcrypt không giữ kết nối lâu.
   const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);

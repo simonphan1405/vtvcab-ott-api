@@ -10,6 +10,7 @@
     "build": "nest build",
     "auth:create-admin": "node dist/scripts/create-admin.js",
     "db:seed": "node --env-file-if-exists=.env prisma/seed/index.mjs",
+    "db:seed:vod": "prisma db seed -- --vod-only",
     "deploy": "nest deploy",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
