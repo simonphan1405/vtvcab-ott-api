@@ -39,6 +39,19 @@ export const episodeSlug = (categorySlug, episode) =>
   `${categorySlug}-tap-${episode}`;
 export const archivedSlug = (categorySlug) => `${categorySlug}-luu-tru`;
 
+const BULK_SLUG_PREFIX = 'demo-vod-bulk-';
+const BULK_BATCH_SIZE = 1_000;
+const VOD_SEED_TOTAL = 100_000;
+
+function withSampleMedia(vod) {
+  return {
+    ...vod,
+    description: `${vod.title}. Nội dung mẫu cho môi trường phát triển.`,
+    videoUrl: `https://media.example.com/vod/${vod.slug}.mp4`,
+    thumbnailUrl: `https://cdn.example.com/thumbnails/${vod.slug}.jpg`,
+  };
+}
+
 function buildSeries(
   { categorySlug, title, durationSeconds },
   categoryId,
@@ -67,15 +80,9 @@ function buildSeries(
       publishedAt: new Date('2025-12-31T00:00:00Z'),
       viewCount: 500n,
     },
-  ].map((vod) => ({
-    ...vod,
-    categoryId,
-    authorId,
-    durationSeconds,
-    description: `${vod.title}. Nội dung mẫu cho môi trường phát triển.`,
-    videoUrl: `https://media.example.com/vod/${vod.slug}.mp4`,
-    thumbnailUrl: `https://cdn.example.com/thumbnails/${vod.slug}.jpg`,
-  }));
+  ].map((vod) =>
+    withSampleMedia({ ...vod, categoryId, authorId, durationSeconds }),
+  );
 }
 
 /**
@@ -103,4 +110,62 @@ export async function seedVod(tx, categoryIds, authorId) {
     count,
     ids: Object.fromEntries(rows.map((row) => [row.slug, row.id])),
   };
+}
+
+function buildBulkVod(index, categoryIds, authorId) {
+  const series = SERIES[index % SERIES.length];
+  const episode = Math.floor(index / SERIES.length) + 1;
+  const position = episode % 10;
+  const status =
+    position === 9
+      ? ContentStatus.DRAFT
+      : position === 0
+        ? ContentStatus.ARCHIVED
+        : ContentStatus.PUBLISHED;
+
+  return withSampleMedia({
+    slug: `${BULK_SLUG_PREFIX}${String(index + 1).padStart(6, '0')}`,
+    title: `${series.title} - Tập mẫu ${episode}`,
+    categoryId: categoryIds[series.categorySlug],
+    authorId,
+    durationSeconds: series.durationSeconds,
+    status,
+    publishedAt:
+      status === ContentStatus.DRAFT
+        ? null
+        : new Date(Date.UTC(2026, 0, 9, 0, index)),
+    viewCount:
+      status === ContentStatus.DRAFT ? 0n : BigInt((index * 125) % 50_003),
+  });
+}
+
+/** Bổ sung dữ liệu theo lô để bộ VOD mẫu có đủ 100.000 bản ghi. */
+export async function seedVodCatalog(tx, categoryIds, authorId) {
+  const base = await seedVod(tx, categoryIds, authorId);
+  const baseTotal = Object.keys(base.ids).length;
+  const bulkTotal = VOD_SEED_TOTAL - baseTotal;
+  let inserted = base.count;
+
+  for (let start = 0; start < bulkTotal; start += BULK_BATCH_SIZE) {
+    const data = Array.from(
+      { length: Math.min(BULK_BATCH_SIZE, bulkTotal - start) },
+      (_, offset) => buildBulkVod(start + offset, categoryIds, authorId),
+    );
+    const { count } = await tx.vodContent.createMany({
+      data,
+      skipDuplicates: true,
+    });
+    inserted += count;
+  }
+
+  const seeded =
+    baseTotal +
+    (await tx.vodContent.count({
+      where: { slug: { startsWith: BULK_SLUG_PREFIX } },
+    }));
+  if (seeded !== VOD_SEED_TOTAL) {
+    throw new Error(`Cần ${VOD_SEED_TOTAL} VOD mẫu, tìm thấy ${seeded}.`);
+  }
+
+  return { inserted, seeded, total: await tx.vodContent.count() };
 }
