@@ -78,6 +78,13 @@ model EpgSchedule {
   @@map("epg_schedules")
 }
 
+model EpgCacheVersion {
+  id      Int    @id @db.SmallInt
+  version String @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+
+  @@map("epg_cache_version")
+}
+
 model VodContent {
   id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   categoryId      Int           @map("category_id")

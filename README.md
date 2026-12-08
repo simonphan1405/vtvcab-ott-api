@@ -56,8 +56,24 @@ và VOD chỉ được cache cho người xem. API xóa khóa liên quan sau khi
 thành công. Lượt đọc tiếp theo sẽ nạp lại cache.
 
 Nếu `REDIS_URL` chưa được đặt hoặc Redis không truy cập được, API đọc PostgreSQL.
-Nếu chỉ thao tác xóa cache thất bại sau khi ghi dữ liệu, bản cache cũ có thể vẫn
-được đọc đến khi hết hạn. Thay đổi trực tiếp qua SQL hoặc seed cũng dựa vào TTL.
+Với danh mục, kênh và VOD, nếu xóa cache thất bại sau khi ghi dữ liệu, bản cache
+cũ có thể vẫn được đọc đến khi hết hạn. Thay đổi trực tiếp qua SQL hoặc seed cho
+ba danh sách này cũng dựa vào TTL.
+
+### Cache lịch phát sóng EPG
+
+`GET /epg-schedules` cache trang 1 với 20 mục cho người xem, với khoảng từ 00:00
+đến 00:00 hôm sau theo giờ Việt Nam (`UTC+07:00`). Truy vấn có `channelId` và truy
+vấn tất cả kênh dùng khóa riêng. Mỗi khóa hết hạn sau 60 giây.
+
+Chạy `npx prisma migrate deploy` trước khi chạy phiên bản API này. PostgreSQL
+đổi phiên bản cache trong cùng giao dịch với thay đổi lịch hoặc trạng thái phát
+của kênh. Mỗi lượt tra cache EPG đọc phiên bản đã commit trước khi truy cập Redis,
+nên lượt đọc bắt đầu sau khi ẩn kênh thành công sẽ không dùng lịch cũ. Các bản cũ
+tự hết hạn trong Redis.
+
+Để chạy kiểm thử EPG với Redis, đặt `EPG_TEST_DATABASE_URL` sau khi migrate cơ sở
+dữ liệu kiểm thử và trỏ `EPG_TEST_REDIS_URL` đến Redis dành riêng cho kiểm thử.
 
 ## Swagger
 

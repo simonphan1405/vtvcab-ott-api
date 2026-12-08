@@ -51,11 +51,32 @@ export class CatalogCacheService implements OnModuleInit, OnModuleDestroy {
     if (this.client?.isOpen) this.client.destroy();
   }
 
-  async getOrLoad<T>(catalog: Catalog, load: () => Promise<T>): Promise<T> {
+  get isReady(): boolean {
+    return this.client?.isReady ?? false;
+  }
+
+  getOrLoad<T>(catalog: Catalog, load: () => Promise<T>): Promise<T> {
+    return this.getOrLoadKey(keys[catalog], load);
+  }
+
+  getOrLoadEpg<T>(
+    version: string,
+    queryKey: string,
+    load: () => Promise<T>,
+  ): Promise<T> {
+    return this.getOrLoadKey(
+      `vtvcab:epg:v1:viewer:${version}:${queryKey}`,
+      load,
+    );
+  }
+
+  private async getOrLoadKey<T>(
+    key: string,
+    load: () => Promise<T>,
+  ): Promise<T> {
     const client = this.client;
     if (!client?.isReady) return load();
 
-    const key = keys[catalog];
     let marker: string | undefined;
     try {
       const cached = await client.get(key);
@@ -70,7 +91,7 @@ export class CatalogCacheService implements OnModuleInit, OnModuleDestroy {
         return deserialize(Buffer.from(cached, 'base64')) as T;
       }
     } catch {
-      this.logger.debug(`Không đọc được cache ${catalog}`);
+      this.logger.debug(`Không đọc được cache ${key}`);
     }
 
     const result = await load();
@@ -82,7 +103,7 @@ export class CatalogCacheService implements OnModuleInit, OnModuleDestroy {
           arguments: [marker, serialize(result).toString('base64')],
         });
       } catch {
-        this.logger.debug(`Không thể nạp cache ${catalog}`);
+        this.logger.debug(`Không thể nạp cache ${key}`);
       }
     }
     return result;

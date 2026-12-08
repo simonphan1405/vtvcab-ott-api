@@ -5,6 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, UserRole } from '@prisma/client';
+import {
+  DEFAULT_PAGE,
+  DEFAULT_PAGE_LIMIT,
+} from '../../common/dto/pagination-query.dto.js';
+import { CatalogCacheService } from '../../infrastructure/cache/catalog-cache.service.js';
 import { PrismaService } from '../../infrastructure/database/prisma.service.js';
 import type {
   CreateEpgScheduleDto,
@@ -23,9 +28,15 @@ const scheduleFields = {
   createdAt: true,
 } satisfies Prisma.EpgScheduleSelect;
 
+const DAY_MS = 24 * 60 * 60 * 1_000;
+const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1_000;
+
 @Injectable()
 export class EpgService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: CatalogCacheService,
+  ) {}
 
   async create(
     { startTime, endTime, ...fields }: CreateEpgScheduleDto,
@@ -42,13 +53,40 @@ export class EpgService {
     );
   }
 
-  async list(
-    { from, to, channelId, page, limit }: QueryEpgScheduleDto,
-    role: UserRole,
-  ) {
+  async list(query: QueryEpgScheduleDto, role: UserRole) {
+    const { from, to, channelId, page, limit } = query;
     const start = new Date(from);
     const end = new Date(to);
     assertOrdered(start, end, 'from must be before to');
+
+    const load = () => this.loadList(query, role, start, end);
+    if (
+      role === UserRole.USER &&
+      page === DEFAULT_PAGE &&
+      limit === DEFAULT_PAGE_LIMIT &&
+      (start.getTime() + VIETNAM_OFFSET_MS) % DAY_MS === 0 &&
+      end.getTime() - start.getTime() === DAY_MS &&
+      this.cache.isReady
+    ) {
+      // Đọc phiên bản đã commit từ PostgreSQL trước khi tra Redis để không dùng lịch của kênh vừa bị ẩn.
+      const current = await this.prisma.epgCacheVersion.findUnique({
+        where: { id: 1 },
+        select: { version: true },
+      });
+      if (current) {
+        const queryKey = `${channelId?.toLowerCase() ?? 'all'}:${start.getTime()}:${end.getTime()}:${page}:${limit}`;
+        return this.cache.getOrLoadEpg(current.version, queryKey, load);
+      }
+    }
+    return load();
+  }
+
+  private async loadList(
+    { channelId, page, limit }: QueryEpgScheduleDto,
+    role: UserRole,
+    start: Date,
+    end: Date,
+  ) {
     const where: Prisma.EpgScheduleWhereInput = {
       channelId,
       channel: role === UserRole.ADMIN ? undefined : { isLive: true },
