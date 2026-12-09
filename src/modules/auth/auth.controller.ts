@@ -20,6 +20,7 @@ import {
   AuthUserResponseDto,
 } from './auth-response.dto.js';
 import { LoginDto, RefreshTokenDto, RegisterDto } from './auth.dto.js';
+import { AuthRateLimit } from '../../infrastructure/security/rate-limit.js';
 import { AuthService } from './auth.service.js';
 
 @ApiTags('Auth')
@@ -29,6 +30,7 @@ export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Public()
+  @AuthRateLimit()
   @Post('register')
   @ApiOperation({ summary: 'Đăng ký tài khoản' })
   @ApiCreatedResponse({ type: AuthUserResponseDto })
@@ -45,6 +47,7 @@ export class AuthController {
   }
 
   @Public()
+  @AuthRateLimit()
   @Post('login')
   @HttpCode(200)
   @ApiOperation({

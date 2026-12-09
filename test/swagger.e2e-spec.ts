@@ -1,18 +1,21 @@
-import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { ConfigService } from '@nestjs/config';
+import { configureHttpSecurity } from '../src/infrastructure/security/http-security.js';
 import type { OpenAPIObject } from '@nestjs/swagger';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/infrastructure/database/prisma.service.js';
 import { AuthTokenConfig } from '../src/modules/auth/auth-token-config.js';
 import { setupSwagger } from '../src/swagger.js';
 
 describe('Swagger (e2e)', () => {
-  let app: INestApplication<App>;
+  let app: NestExpressApplication;
 
   async function startApp(environment?: string) {
     const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(ConfigService)
+      .useValue(new ConfigService({ REDIS_URL: '', APP_ENV: environment, CORS_ORIGINS: 'https://tv.example' }))
       .overrideProvider(PrismaService)
       .useValue({})
       .overrideProvider(AuthTokenConfig)
@@ -20,6 +23,7 @@ describe('Swagger (e2e)', () => {
       .compile();
 
     app = module.createNestApplication();
+    configureHttpSecurity(app);
     setupSwagger(app, environment);
     await app.init();
     return request(app.getHttpServer());
@@ -38,10 +42,30 @@ describe('Swagger (e2e)', () => {
         .get('/docs')
         .expect(200)
         .expect(/Swagger UI/);
+      await http.get('/docs/swagger-ui-bundle.js').expect(200).expect('X-Content-Type-Options', 'nosniff');
       await http.get('/docs-json').expect(200).expect('Content-Type', /json/);
       await http.get('/docs-yaml').expect(404);
     },
   );
+
+  it('áp dụng Helmet và CORS cho API, lỗi và preflight', async () => {
+    const http = await startApp('local');
+    await http.get('/').expect(200).expect('X-Content-Type-Options', 'nosniff');
+    await http.get('/auth/me').set('Origin', 'https://tv.example').expect(401)
+      .expect('Access-Control-Allow-Origin', 'https://tv.example')
+      .expect('Access-Control-Expose-Headers', /Retry-After/i)
+      .expect('Content-Security-Policy', /script-src 'self'/);
+    const denied = await http.get('/').set('Origin', 'https://tv.example:8443').expect(200);
+    expect(denied.headers['access-control-allow-origin']).toBeUndefined();
+    const preflight = await http.options('/auth/login').set('Origin', 'https://tv.example')
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'Authorization, Content-Type')
+      .expect(204).expect('Access-Control-Allow-Headers', /Authorization/i)
+      .expect('X-Content-Type-Options', 'nosniff');
+    expect(preflight.headers['access-control-allow-credentials']).toBeUndefined();
+    await http.post('/auth/login').expect(503);
+    await http.post('/auth/register').expect(503);
+  });
 
   it.each(['staging', 'production', 'unknown', undefined])(
     'tắt Swagger khi APP_ENV là %s',
