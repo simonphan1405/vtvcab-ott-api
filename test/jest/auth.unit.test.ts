@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import { beforeEach, expect, it, jest } from '@jest/globals';
-import { UnauthorizedException } from '@nestjs/common';
+import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
+import { Prisma } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import { PrismaService } from '../../src/infrastructure/database/prisma.service.js';
 import { AuthService } from '../../src/modules/auth/auth.service.js';
@@ -22,6 +23,8 @@ const updateMany = jest.fn<(args: unknown) => Promise<{ count: number }>>();
 const signAsync = jest.fn(
   async ({ type }: { type: string }) => type + '-token',
 );
+const create = jest.fn<() => Promise<unknown>>();
+const verifyAsync = jest.fn(async () => ({ sub: account.id, type: 'refresh' }));
 let auth: AuthService;
 
 beforeEach(async () => {
@@ -31,11 +34,11 @@ beforeEach(async () => {
   const module = await Test.createTestingModule({
     providers: [
       AuthService,
-      { provide: JwtService, useValue: { signAsync } },
+      { provide: JwtService, useValue: { signAsync, verifyAsync } },
       { provide: AuthTokenConfig, useValue: {} },
       {
         provide: PrismaService,
-        useValue: { user: { findUnique, updateMany } },
+        useValue: { user: { create, findUnique, updateMany } },
       },
     ],
   }).compile();
@@ -77,4 +80,29 @@ it.each([
 it('từ chối nếu tài khoản thay đổi trước khi lưu token', async () => {
   updateMany.mockResolvedValue({ count: 0 });
   await expect(auth.login(credentials)).rejects.toThrow(UnauthorizedException);
+});
+
+it('báo xung đột khi ràng buộc email duy nhất từ chối đăng ký', async () => {
+  create.mockRejectedValueOnce(
+    new Prisma.PrismaClientKnownRequestError('Duplicate email', {
+      code: 'P2002',
+      clientVersion: Prisma.prismaVersion.client,
+    }),
+  );
+  await expect(
+    auth.register({ ...credentials, fullName: 'Viewer' }),
+  ).rejects.toThrow(ConflictException);
+});
+
+it('chỉ xóa hash của refresh token hiện tại khi đăng xuất', async () => {
+  const token = 'current-token';
+  await auth.logout(token);
+  expect(updateMany).toHaveBeenCalledWith({
+    where: {
+      id: account.id,
+      isActive: true,
+      refreshTokenHash: createHash('sha256').update(token).digest('hex'),
+    },
+    data: { refreshTokenHash: null },
+  });
 });
