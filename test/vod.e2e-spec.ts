@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import { ContentStatus, PrismaClient, UserRole } from '@prisma/client';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
+import { getStorageToken, ThrottlerStorageService } from '@nestjs/throttler';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/infrastructure/database/prisma.service.js';
 import { AuthTokenConfig } from '../src/modules/auth/auth-token-config.js';
@@ -109,6 +110,8 @@ describe.skipIf(!databaseUrl)('Vod API (PostgreSQL e2e)', () => {
     );
 
     const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(getStorageToken())
+      .useClass(ThrottlerStorageService)
       .overrideProvider(PrismaService)
       .useValue(prisma)
       .overrideProvider(AuthTokenConfig)

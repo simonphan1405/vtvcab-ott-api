@@ -217,3 +217,23 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+
+## Bảo mật HTTP
+
+Cấu hình mẫu cho môi trường phát triển trong `.env`:
+
+```dotenv
+REDIS_URL=redis://127.0.0.1:6379
+CORS_ORIGINS=http://localhost:5173
+TRUST_PROXY_CIDRS=
+RATE_LIMIT_PER_MINUTE=120
+RATE_LIMIT_AUTH_PER_MINUTE=5
+```
+
+Helmet được bật trước CORS và Swagger. Trên production, đặt `CORS_ORIGINS` bằng danh sách origin frontend HTTP(S) phân cách bởi dấu phẩy, gồm cả cổng nếu dùng cổng riêng. Để trống khi chỉ cần truy cập cùng origin hoặc từ client native. Frontend gửi Bearer token qua `Authorization` và có thể đọc `Retry-After`.
+
+Mặc định Express dùng IP kết nối trực tiếp. Nếu chạy sau reverse proxy, điền IP/CIDR của các proxy tin cậy vào `TRUST_PROXY_CIDRS` và cấu hình proxy biên ghi lại IP nguồn. Dùng cùng `APP_ENV` và Redis cho các instance thuộc cùng môi trường.
+
+Mỗi IP có một bộ đếm cho từng handler. Cửa sổ 60 giây bắt đầu ở request đầu tiên. Login và register có hai bộ đếm riêng, mặc định 5 lượt/phút mỗi route. Các handler còn lại mặc định 120 lượt/phút. Mọi lượt gọi tới handler đều được tính, kể cả khi xác thực hoặc validation thất bại. Preflight CORS được xử lý trước guard. Khi vượt ngưỡng, API trả `429 TOO_MANY_REQUESTS` cùng `Retry-After` tính bằng giây.
+
+Nếu thiếu `REDIS_URL`, Redis mất kết nối hoặc kiểm tra kéo dài hơn 250 ms, login và register trả `503 SERVICE_UNAVAILABLE`. Các route khác tiếp tục qua bước xác thực và phân quyền. Khi Redis phục hồi, API tự áp dụng lại hạn mức.
