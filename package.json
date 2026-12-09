@@ -46,6 +46,9 @@
     "rxjs": "^7.8.1"
   },
   "overrides": {
+    "@nestjs/cli": {
+      "minimatch": "11.0.12"
+    },
     "@nestjs/mau": {
       "undici": "6.29.1",
       "inquirer": {
